@@ -1,0 +1,6 @@
+{
+  "name": "Control de Horas",
+  "description": "Aplicación sencilla con letras y botones grandes para calcular horas trabajadas con entrada, salida, total diario acumulado, edición de marcaciones y exportación mensual a PDF.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
