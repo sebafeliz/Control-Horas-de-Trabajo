@@ -2,7 +2,9 @@ import React from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { DailySummary, WorkRecord } from '../types/worklog';
 import {
+  calculateEarnings,
   calculateShiftMinutes,
+  formatCurrency,
   formatDateSpanish,
   formatDurationDecimal,
   formatDurationLong,
@@ -19,6 +21,7 @@ interface DailyTotalBoxProps {
   selectedMonth: string;
   allRecords: WorkRecord[];
   monthRecords: WorkRecord[];
+  hourlyRate: number;
 }
 
 function shiftDay(dateStr: string, delta: number): string {
@@ -37,6 +40,7 @@ export const DailyTotalBox: React.FC<DailyTotalBoxProps> = ({
   selectedMonth,
   allRecords,
   monthRecords,
+  hourlyRate,
 }) => {
   const todayStr = getTodayDateStr(now);
   const isToday = selectedDate === todayStr;
@@ -199,9 +203,20 @@ export const DailyTotalBox: React.FC<DailyTotalBoxProps> = ({
                         {day.hasActiveShift ? ' · en curso' : ''}
                       </p>
                     </div>
-                    <span className="text-lg font-mono font-bold tabular-nums whitespace-nowrap shrink-0">
-                      {formatDurationLong(day.totalMinutes)}
-                    </span>
+                    <div className="text-right whitespace-nowrap shrink-0">
+                      <span className="text-lg font-mono font-bold tabular-nums block">
+                        {formatDurationLong(day.totalMinutes)}
+                      </span>
+                      {hourlyRate > 0 && (
+                        <span
+                          className={`text-sm font-mono font-semibold tabular-nums block ${
+                            isSelected ? 'text-pink-200' : 'text-pink-700'
+                          }`}
+                        >
+                          {formatCurrency(calculateEarnings(day.totalMinutes, hourlyRate))}
+                        </span>
+                      )}
+                    </div>
                   </button>
                 );
               })}

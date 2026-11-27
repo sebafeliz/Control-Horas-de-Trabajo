@@ -2,7 +2,9 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { DailySummary, WorkRecord } from '../types/worklog';
 import {
+  calculateEarnings,
   calculateShiftMinutes,
+  formatCurrency,
   formatDateSpanish,
   formatDurationDecimal,
   formatDurationLong,
@@ -17,7 +19,11 @@ interface JsPDFWithAutoTable extends jsPDF {
   };
 }
 
-export function exportMonthlyPdf(monthKey: string, monthRecords: WorkRecord[]): void {
+export function exportMonthlyPdf(
+  monthKey: string,
+  monthRecords: WorkRecord[],
+  hourlyRate: number = 0
+): void {
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -34,6 +40,8 @@ export function exportMonthlyPdf(monthKey: string, monthRecords: WorkRecord[]): 
   );
   const totalDaysWorked = dailySummaries.length;
   const avgMinutesPerDay = totalDaysWorked > 0 ? Math.round(totalMonthMinutes / totalDaysWorked) : 0;
+  const hasRate = Number.isFinite(hourlyRate) && hourlyRate > 0;
+  const totalMonthEarnings = calculateEarnings(totalMonthMinutes, hourlyRate);
 
   // Header block
   doc.setFillColor(88, 28, 135); // purple-900
@@ -61,12 +69,51 @@ export function exportMonthlyPdf(monthKey: string, monthRecords: WorkRecord[]): 
   doc.setDrawColor(233, 213, 255); // purple-200
   doc.roundedRect(14, 41, 182, 26, 2, 2, 'FD');
 
-  const summaryCols = [
-    { label: 'TOTAL DEL MES', value: formatDurationLong(totalMonthMinutes), sub: formatDurationDecimal(totalMonthMinutes) },
-    { label: 'DÍAS TRABAJADOS', value: String(totalDaysWorked), sub: totalDaysWorked === 1 ? 'día registrado' : 'días registrados' },
-    { label: 'TURNOS COMPLETADOS', value: String(completedRecords.length), sub: 'marcaciones cerradas' },
-    { label: 'PROMEDIO DIARIO', value: formatDurationLong(avgMinutesPerDay), sub: 'por día trabajado' },
-  ];
+  const summaryCols = hasRate
+    ? [
+        {
+          label: 'TOTAL DEL MES',
+          value: formatDurationLong(totalMonthMinutes),
+          sub: formatDurationDecimal(totalMonthMinutes),
+        },
+        {
+          label: 'VALOR POR HORA',
+          value: formatCurrency(hourlyRate),
+          sub: 'tarifa configurada',
+        },
+        {
+          label: 'SUELDO ACUMULADO',
+          value: formatCurrency(totalMonthEarnings),
+          sub: `${totalDaysWorked} ${totalDaysWorked === 1 ? 'día trabajado' : 'días trabajados'}`,
+        },
+        {
+          label: 'PROMEDIO DIARIO',
+          value: formatDurationLong(avgMinutesPerDay),
+          sub: formatCurrency(calculateEarnings(avgMinutesPerDay, hourlyRate)),
+        },
+      ]
+    : [
+        {
+          label: 'TOTAL DEL MES',
+          value: formatDurationLong(totalMonthMinutes),
+          sub: formatDurationDecimal(totalMonthMinutes),
+        },
+        {
+          label: 'DÍAS TRABAJADOS',
+          value: String(totalDaysWorked),
+          sub: totalDaysWorked === 1 ? 'día registrado' : 'días registrados',
+        },
+        {
+          label: 'TURNOS COMPLETADOS',
+          value: String(completedRecords.length),
+          sub: 'marcaciones cerradas',
+        },
+        {
+          label: 'PROMEDIO DIARIO',
+          value: formatDurationLong(avgMinutesPerDay),
+          sub: 'por día trabajado',
+        },
+      ];
 
   summaryCols.forEach((col, idx) => {
     const x = 20 + idx * 45;
@@ -92,22 +139,36 @@ export function exportMonthlyPdf(monthKey: string, monthRecords: WorkRecord[]): 
   doc.setTextColor(59, 7, 100);
   doc.text('Total acumulado por día', 14, 78);
 
+  const dailyHead = hasRate
+    ? [['Fecha', 'Turnos', 'Total diario', 'Decimal', 'Sueldo del día']]
+    : [['Fecha', 'Turnos', 'Total diario', 'Decimal']];
+
   const dailyRows = [...dailySummaries]
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map((day) => [
-      formatDateSpanish(day.date),
-      String(day.shiftCount),
-      formatDurationLong(day.totalMinutes),
-      formatDurationDecimal(day.totalMinutes),
-    ]);
+    .map((day) => {
+      const base = [
+        formatDateSpanish(day.date),
+        String(day.shiftCount),
+        formatDurationLong(day.totalMinutes),
+        formatDurationDecimal(day.totalMinutes),
+      ];
+      if (hasRate) {
+        base.push(formatCurrency(calculateEarnings(day.totalMinutes, hourlyRate)));
+      }
+      return base;
+    });
 
   if (dailyRows.length === 0) {
-    dailyRows.push(['Sin marcaciones completadas en este mes', '-', '0 h 00 min', '0,00 h']);
+    dailyRows.push(
+      hasRate
+        ? ['Sin marcaciones completadas en este mes', '-', '0 h 00 min', '0,00 h', '$0']
+        : ['Sin marcaciones completadas en este mes', '-', '0 h 00 min', '0,00 h']
+    );
   }
 
   autoTable(doc, {
     startY: 82,
-    head: [['Fecha', 'Turnos', 'Total diario', 'Decimal']],
+    head: dailyHead,
     body: dailyRows,
     theme: 'grid',
     styles: {
@@ -123,11 +184,18 @@ export function exportMonthlyPdf(monthKey: string, monthRecords: WorkRecord[]): 
       textColor: [88, 28, 135],
       fontStyle: 'bold',
     },
-    columnStyles: {
-      1: { halign: 'center' },
-      2: { halign: 'right', fontStyle: 'bold' },
-      3: { halign: 'right' },
-    },
+    columnStyles: hasRate
+      ? {
+          1: { halign: 'center' },
+          2: { halign: 'right', fontStyle: 'bold' },
+          3: { halign: 'right' },
+          4: { halign: 'right', fontStyle: 'bold' },
+        }
+      : {
+          1: { halign: 'center' },
+          2: { halign: 'right', fontStyle: 'bold' },
+          3: { halign: 'right' },
+        },
   });
 
   const nextY = (doc.lastAutoTable?.finalY ?? 100) + 12;
@@ -144,14 +212,30 @@ export function exportMonthlyPdf(monthKey: string, monthRecords: WorkRecord[]): 
     return a.startTime.localeCompare(b.startTime);
   });
 
+  const detailHead = hasRate
+    ? [['Fecha', 'Entrada', 'Salida', 'Horas', 'Sueldo', 'Nota']]
+    : [['Fecha', 'Entrada', 'Salida', 'Horas', 'Nota']];
+
   const detailRows = sortedRecords.map((rec) => {
     const overnight = isOvernightShift(rec.startTime, rec.endTime);
     const exitLabel = rec.endTime
       ? `${rec.endTime}${overnight ? ' (+1 día)' : ''}`
       : 'En curso';
-    const durationLabel = rec.endTime
-      ? formatDurationLong(calculateShiftMinutes(rec.startTime, rec.endTime))
-      : 'Pendiente';
+    const shiftMin = rec.endTime
+      ? calculateShiftMinutes(rec.startTime, rec.endTime)
+      : 0;
+    const durationLabel = rec.endTime ? formatDurationLong(shiftMin) : 'Pendiente';
+
+    if (hasRate) {
+      return [
+        formatDateSpanish(rec.date),
+        rec.startTime,
+        exitLabel,
+        durationLabel,
+        rec.endTime ? formatCurrency(calculateEarnings(shiftMin, hourlyRate)) : '—',
+        rec.note?.trim() ? rec.note.trim() : '—',
+      ];
+    }
 
     return [
       formatDateSpanish(rec.date),
@@ -163,12 +247,16 @@ export function exportMonthlyPdf(monthKey: string, monthRecords: WorkRecord[]): 
   });
 
   if (detailRows.length === 0) {
-    detailRows.push(['No hay registros en este mes', '—', '—', '—', '—']);
+    detailRows.push(
+      hasRate
+        ? ['No hay registros en este mes', '—', '—', '—', '—', '—']
+        : ['No hay registros en este mes', '—', '—', '—', '—']
+    );
   }
 
   autoTable(doc, {
     startY: nextY + 4,
-    head: [['Fecha', 'Entrada', 'Salida', 'Horas', 'Nota']],
+    head: detailHead,
     body: detailRows,
     theme: 'striped',
     styles: {
@@ -182,11 +270,18 @@ export function exportMonthlyPdf(monthKey: string, monthRecords: WorkRecord[]): 
       textColor: [255, 255, 255],
       fontStyle: 'bold',
     },
-    columnStyles: {
-      1: { halign: 'center' },
-      2: { halign: 'center' },
-      3: { halign: 'right', fontStyle: 'bold' },
-    },
+    columnStyles: hasRate
+      ? {
+          1: { halign: 'center' },
+          2: { halign: 'center' },
+          3: { halign: 'right', fontStyle: 'bold' },
+          4: { halign: 'right', fontStyle: 'bold' },
+        }
+      : {
+          1: { halign: 'center' },
+          2: { halign: 'center' },
+          3: { halign: 'right', fontStyle: 'bold' },
+        },
   });
 
   // Page numbers

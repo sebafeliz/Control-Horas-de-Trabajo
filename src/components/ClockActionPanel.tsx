@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Clock, PlusCircle } from 'lucide-react';
 import {
+  calculateEarnings,
   calculateShiftMinutes,
+  formatCurrency,
   formatDateSpanish,
   formatDurationDecimal,
   formatDurationLong,
@@ -11,6 +13,7 @@ import {
 
 interface ClockActionPanelProps {
   selectedDate: string;
+  hourlyRate: number;
   onAddManualRecord: (payload: {
     date: string;
     startTime: string;
@@ -21,6 +24,7 @@ interface ClockActionPanelProps {
 
 export const ClockActionPanel: React.FC<ClockActionPanelProps> = ({
   selectedDate,
+  hourlyRate,
   onAddManualRecord,
 }) => {
   const todayStr = getTodayDateStr();
@@ -108,9 +112,9 @@ export const ClockActionPanel: React.FC<ClockActionPanelProps> = ({
         </div>
 
         {/* Start and End Time Inputs */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          <div className="flex flex-col gap-2">
-            <label htmlFor="manual-start" className="text-lg font-extrabold text-purple-950">
+        <div className="grid grid-cols-2 gap-3 sm:gap-5">
+          <div className="flex flex-col gap-2 min-w-0">
+            <label htmlFor="manual-start" className="text-sm sm:text-lg font-extrabold text-purple-950 truncate">
               2. Hora de entrada
             </label>
             <input
@@ -118,13 +122,13 @@ export const ClockActionPanel: React.FC<ClockActionPanelProps> = ({
               type="time"
               value={startTime}
               onChange={(e) => setStartTime(e.target.value)}
-              className="h-16 px-4 rounded-xl border-2 border-purple-200 bg-white text-2xl font-bold font-mono text-purple-950 focus:outline-none focus:border-purple-700"
+              className="w-full min-w-0 h-14 sm:h-16 px-2.5 sm:px-4 rounded-xl border-2 border-purple-200 bg-white text-lg sm:text-2xl font-bold font-mono text-purple-950 focus:outline-none focus:border-purple-700"
               required
             />
           </div>
 
-          <div className="flex flex-col gap-2">
-            <label htmlFor="manual-end" className="text-lg font-extrabold text-purple-950">
+          <div className="flex flex-col gap-2 min-w-0">
+            <label htmlFor="manual-end" className="text-sm sm:text-lg font-extrabold text-purple-950 truncate">
               3. Hora de salida
             </label>
             <input
@@ -132,7 +136,7 @@ export const ClockActionPanel: React.FC<ClockActionPanelProps> = ({
               type="time"
               value={endTime}
               onChange={(e) => setEndTime(e.target.value)}
-              className="h-16 px-4 rounded-xl border-2 border-purple-200 bg-white text-2xl font-bold font-mono text-purple-950 focus:outline-none focus:border-purple-700"
+              className="w-full min-w-0 h-14 sm:h-16 px-2.5 sm:px-4 rounded-xl border-2 border-purple-200 bg-white text-lg sm:text-2xl font-bold font-mono text-purple-950 focus:outline-none focus:border-purple-700"
               required
             />
           </div>
@@ -167,6 +171,11 @@ export const ClockActionPanel: React.FC<ClockActionPanelProps> = ({
             </p>
             <p className="text-sm font-mono font-semibold text-pink-800 tabular-nums">
               {formatDurationDecimal(previewMinutes)}
+              {hourlyRate > 0 && (
+                <span className="ml-2 font-bold text-purple-900">
+                  · {formatCurrency(calculateEarnings(previewMinutes, hourlyRate))}
+                </span>
+              )}
               {previewOvernight && (
                 <span className="font-sans font-bold text-purple-800 ml-2">
                   · Finaliza al día siguiente

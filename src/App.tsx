@@ -4,9 +4,11 @@ import { ClockActionPanel } from './components/ClockActionPanel';
 import { DailyTotalBox } from './components/DailyTotalBox';
 import { EditRecordModal } from './components/EditRecordModal';
 import { HistoryList } from './components/HistoryList';
+import { SalaryRateBox } from './components/SalaryRateBox';
 import { WorkRecord } from './types/worklog';
 import { exportMonthlyPdf } from './utils/pdfExport';
 import {
+  calculateShiftMinutes,
   formatMonthSpanish,
   getCurrentMonthKey,
   getTodayDateStr,
@@ -14,6 +16,7 @@ import {
 } from './utils/timeUtils';
 
 const STORAGE_KEY = 'control_horas_records_v1';
+const RATE_STORAGE_KEY = 'control_horas_hourly_rate_v1';
 
 function loadStoredRecords(): WorkRecord[] {
   try {
@@ -34,9 +37,21 @@ function loadStoredRecords(): WorkRecord[] {
   }
 }
 
+function loadStoredHourlyRate(): number {
+  try {
+    const raw = window.localStorage.getItem(RATE_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export default function App() {
   const [now] = useState<Date>(() => new Date());
   const [records, setRecords] = useState<WorkRecord[]>(() => loadStoredRecords());
+  const [hourlyRate, setHourlyRate] = useState<number>(() => loadStoredHourlyRate());
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayDateStr());
   const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentMonthKey());
   const [editingRecord, setEditingRecord] = useState<WorkRecord | null>(null);
@@ -51,6 +66,15 @@ export default function App() {
     }
   }, [records]);
 
+  // Persist hourly rate to localStorage
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(RATE_STORAGE_KEY, String(hourlyRate));
+    } catch {
+      // Ignore storage quota errors cleanly
+    }
+  }, [hourlyRate]);
+
   const showToast = (message: string) => {
     setToastMessage(message);
     window.setTimeout(() => {
@@ -61,6 +85,26 @@ export default function App() {
   const monthRecords = useMemo(
     () => records.filter((r) => r.date.startsWith(selectedMonth)),
     [records, selectedMonth]
+  );
+
+  const dayTotalMinutes = useMemo(
+    () =>
+      records
+        .filter((r) => r.date === selectedDate)
+        .reduce(
+          (acc, r) => acc + calculateShiftMinutes(r.startTime, r.endTime, r.date, now),
+          0
+        ),
+    [records, selectedDate, now]
+  );
+
+  const monthTotalMinutes = useMemo(
+    () =>
+      monthRecords.reduce(
+        (acc, r) => acc + calculateShiftMinutes(r.startTime, r.endTime, r.date, now),
+        0
+      ),
+    [monthRecords, now]
   );
 
   const handleSelectDate = (newDate: string) => {
@@ -117,7 +161,7 @@ export default function App() {
   };
 
   const handleExportPdf = () => {
-    exportMonthlyPdf(selectedMonth, monthRecords);
+    exportMonthlyPdf(selectedMonth, monthRecords, hourlyRate);
     showToast(`PDF de ${formatMonthSpanish(selectedMonth)} descargado`);
   };
 
@@ -148,6 +192,12 @@ export default function App() {
               className="hover:text-pink-700 hover:underline underline-offset-4 whitespace-nowrap shrink-0"
             >
               Total diario
+            </a>
+            <a
+              href="#sueldo"
+              className="hover:text-pink-700 hover:underline underline-offset-4 whitespace-nowrap shrink-0"
+            >
+              Sueldo
             </a>
             <a
               href="#historial"
@@ -223,18 +273,33 @@ export default function App() {
             <ClockActionPanel
               onAddManualRecord={handleAddManualRecord}
               selectedDate={selectedDate}
+              hourlyRate={hourlyRate}
             />
           </div>
 
-          <div id="resumen-diario" className="lg:col-span-5 scroll-mt-24">
-            <DailyTotalBox
-              now={now}
-              selectedDate={selectedDate}
-              onSelectDate={handleSelectDate}
-              selectedMonth={selectedMonth}
-              allRecords={records}
-              monthRecords={monthRecords}
-            />
+          <div className="lg:col-span-5 flex flex-col gap-6">
+            <div id="sueldo" className="scroll-mt-24">
+              <SalaryRateBox
+                hourlyRate={hourlyRate}
+                onChangeHourlyRate={setHourlyRate}
+                dayTotalMinutes={dayTotalMinutes}
+                monthTotalMinutes={monthTotalMinutes}
+                selectedDate={selectedDate}
+                selectedMonth={selectedMonth}
+              />
+            </div>
+
+            <div id="resumen-diario" className="scroll-mt-24">
+              <DailyTotalBox
+                now={now}
+                selectedDate={selectedDate}
+                onSelectDate={handleSelectDate}
+                selectedMonth={selectedMonth}
+                allRecords={records}
+                monthRecords={monthRecords}
+                hourlyRate={hourlyRate}
+              />
+            </div>
           </div>
         </div>
 
@@ -244,6 +309,7 @@ export default function App() {
             now={now}
             selectedMonth={selectedMonth}
             monthRecords={monthRecords}
+            hourlyRate={hourlyRate}
             onEditRecord={setEditingRecord}
             onDeleteRecord={handleDeleteRecord}
             onExportPdf={handleExportPdf}

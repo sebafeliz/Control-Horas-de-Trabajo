@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { Calendar, FileDown, Pencil, Trash2 } from 'lucide-react';
 import { DailySummary, WorkRecord } from '../types/worklog';
 import {
+  calculateEarnings,
   calculateShiftMinutes,
+  formatCurrency,
   formatDateSpanish,
   formatDurationDecimal,
   formatDurationLong,
@@ -15,6 +17,7 @@ interface HistoryListProps {
   now: Date;
   selectedMonth: string;
   monthRecords: WorkRecord[];
+  hourlyRate: number;
   onEditRecord: (record: WorkRecord) => void;
   onDeleteRecord: (recordId: string) => void;
   onExportPdf: () => void;
@@ -24,6 +27,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
   now,
   selectedMonth,
   monthRecords,
+  hourlyRate,
   onEditRecord,
   onDeleteRecord,
   onExportPdf,
@@ -151,6 +155,11 @@ export const HistoryList: React.FC<HistoryListProps> = ({
                     </p>
                     <p className="text-xl font-mono font-bold text-pink-700 tabular-nums">
                       {formatDurationLong(minutes)}
+                      {hourlyRate > 0 && rec.endTime !== null && (
+                        <span className="ml-3 text-purple-900">
+                          · {formatCurrency(calculateEarnings(minutes, hourlyRate))}
+                        </span>
+                      )}
                     </p>
                   </div>
 
@@ -227,6 +236,11 @@ export const HistoryList: React.FC<HistoryListProps> = ({
                   </p>
                   <p className="text-sm font-mono font-semibold text-pink-700 tabular-nums">
                     {formatDurationDecimal(day.totalMinutes)}
+                    {hourlyRate > 0 && (
+                      <span className="ml-2 font-bold text-purple-900">
+                        · {formatCurrency(calculateEarnings(day.totalMinutes, hourlyRate))}
+                      </span>
+                    )}
                   </p>
                 </div>
               </div>

@@ -115,9 +115,9 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="flex flex-col gap-2">
-              <label htmlFor="edit-start" className="text-base font-bold text-purple-950">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+            <div className="flex flex-col gap-2 min-w-0">
+              <label htmlFor="edit-start" className="text-sm sm:text-base font-bold text-purple-950 truncate">
                 Hora de entrada
               </label>
               <input
@@ -125,13 +125,13 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
                 type="time"
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
-                className="h-14 px-4 rounded-xl border-2 border-purple-200 bg-white text-xl font-bold font-mono text-purple-950 focus:outline-none focus:border-purple-700"
+                className="w-full min-w-0 h-14 px-2.5 sm:px-4 rounded-xl border-2 border-purple-200 bg-white text-lg sm:text-xl font-bold font-mono text-purple-950 focus:outline-none focus:border-purple-700"
                 required
               />
             </div>
 
-            <div className="flex flex-col gap-2">
-              <label htmlFor="edit-end" className="text-base font-bold text-purple-950">
+            <div className="flex flex-col gap-2 min-w-0">
+              <label htmlFor="edit-end" className="text-sm sm:text-base font-bold text-purple-950 truncate">
                 Hora de salida
               </label>
               <input
@@ -139,7 +139,7 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
                 type="time"
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                className="h-14 px-4 rounded-xl border-2 border-purple-200 bg-white text-xl font-bold font-mono text-purple-950 focus:outline-none focus:border-purple-700"
+                className="w-full min-w-0 h-14 px-2.5 sm:px-4 rounded-xl border-2 border-purple-200 bg-white text-lg sm:text-xl font-bold font-mono text-purple-950 focus:outline-none focus:border-purple-700"
                 required
               />
             </div>

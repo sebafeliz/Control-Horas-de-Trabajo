@@ -171,3 +171,20 @@ export function groupRecordsByDay(records: WorkRecord[], liveNow?: Date): DailyS
 
   return summaries.sort((a, b) => b.date.localeCompare(a.date));
 }
+
+export function calculateEarnings(totalMinutes: number, hourlyRate: number): number {
+  if (!Number.isFinite(hourlyRate) || hourlyRate <= 0 || totalMinutes <= 0) {
+    return 0;
+  }
+  return (totalMinutes / 60) * hourlyRate;
+}
+
+export function formatCurrency(amount: number): string {
+  const safe = Number.isFinite(amount) ? Math.max(0, amount) : 0;
+  const hasDecimals = Math.abs(safe - Math.round(safe)) >= 0.005;
+  return `$${safe.toLocaleString('es-ES', {
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
