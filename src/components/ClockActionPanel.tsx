@@ -9,11 +9,11 @@ import {
   formatDateSpanish,
   formatDurationDecimal,
   formatDurationLong,
-  getTodayDateStr,
   isOvernightShift,
 } from '../utils/timeUtils';
 
 interface ClockActionPanelProps {
+  todayStr: string;
   selectedDate: string;
   onSelectDate: (date: string) => void;
   hourlyRate: number;
@@ -36,6 +36,7 @@ interface ClockActionPanelProps {
 }
 
 export const ClockActionPanel: React.FC<ClockActionPanelProps> = ({
+  todayStr,
   selectedDate,
   onSelectDate,
   hourlyRate,
@@ -45,7 +46,6 @@ export const ClockActionPanel: React.FC<ClockActionPanelProps> = ({
   onClearDraft,
   onSendToHistory,
 }) => {
-  const todayStr = getTodayDateStr();
   const [startTime, setStartTime] = useState<string>(draft?.startTime ?? '');
   const [endTime, setEndTime] = useState<string>(draft?.endTime ?? '');
   const [note, setNote] = useState<string>(draft?.note ?? '');
@@ -162,65 +162,70 @@ export const ClockActionPanel: React.FC<ClockActionPanelProps> = ({
       aria-label="Registro manual de entrada y salida"
       className="bg-white border border-purple-200 rounded-2xl p-4 sm:p-8 flex flex-col gap-6"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-5 border-b border-purple-100">
-        <div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-purple-950">
-            Registrar horario manual
+      <div className="flex items-center justify-between gap-1.5 sm:gap-3 pb-5 border-b border-purple-100">
+        <div className="min-w-0">
+          <h2 className="text-[13px] sm:text-2xl font-extrabold text-purple-950 leading-tight sm:whitespace-nowrap">
+            Registrar horario
           </h2>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onSelectDate(todayStr)}
-          className="min-h-[48px] px-4 py-2 rounded-xl border border-pink-200 bg-pink-50 hover:bg-pink-100 text-purple-900 text-base font-bold self-start sm:self-auto whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          Fecha de hoy
-        </button>
-      </div>
-
-      <form onSubmit={handleSendSubmit} className="flex flex-col gap-6">
-        {/* Date Input */}
-        <div className="flex flex-col gap-2">
-          {draft && (
-            <div className="flex items-center justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  onClearDraft(selectedDate);
-                  setStartTime('');
-                  setEndTime('');
-                  setNote('');
-                  setFormError('');
-                  setSavedNotice('');
-                }}
-                className="text-sm font-bold text-pink-700 hover:text-purple-900 flex items-center gap-1 cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Limpiar borrador</span>
-              </button>
-            </div>
-          )}
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           <input
             id="manual-date"
+            form="manual-shift-form"
             aria-label="Fecha del turno"
             type="date"
             value={selectedDate}
             onChange={(e) => {
               if (e.target.value) onSelectDate(e.target.value);
             }}
-            className="h-16 px-4 rounded-xl border-2 border-purple-200 bg-white text-xl font-bold font-mono text-purple-950 focus:outline-none focus:border-purple-700"
+            className="w-[118px] sm:w-auto h-11 sm:h-12 px-1.5 sm:px-3 rounded-xl border-2 border-purple-200 bg-white text-xs sm:text-lg font-bold font-mono text-purple-950 focus:outline-none focus:border-purple-700"
             required
           />
-          {existingRecordForDate && (
-            <p className="text-sm sm:text-base font-semibold text-purple-800 bg-purple-50 border border-purple-200 rounded-xl px-4 py-2.5">
-              Ya existe un turno en el historial para este día:{' '}
-              <span className="font-mono font-bold">
-                {existingRecordForDate.startTime} → {existingRecordForDate.endTime ?? 'En curso'}
-              </span>
-              . Al enviar uno nuevo se actualizará el día.
-            </p>
-          )}
+
+          <button
+            type="button"
+            onClick={() => onSelectDate(todayStr)}
+            className="min-h-[44px] sm:min-h-[48px] px-2.5 sm:px-4 py-2 rounded-xl border border-pink-200 bg-pink-50 hover:bg-pink-100 text-purple-900 text-xs sm:text-base font-bold whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Fecha de hoy
+          </button>
         </div>
+      </div>
+
+      <form id="manual-shift-form" onSubmit={handleSendSubmit} className="flex flex-col gap-6">
+        {(draft || existingRecordForDate) && (
+          <div className="flex flex-col gap-2">
+            {draft && (
+              <div className="flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClearDraft(selectedDate);
+                    setStartTime('');
+                    setEndTime('');
+                    setNote('');
+                    setFormError('');
+                    setSavedNotice('');
+                  }}
+                  className="text-sm font-bold text-pink-700 hover:text-purple-900 flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Limpiar borrador</span>
+                </button>
+              </div>
+            )}
+            {existingRecordForDate && (
+              <p className="text-sm sm:text-base font-semibold text-purple-800 bg-purple-50 border border-purple-200 rounded-xl px-4 py-2.5">
+                Ya existe un turno en el historial para este día:{' '}
+                <span className="font-mono font-bold">
+                  {existingRecordForDate.startTime} → {existingRecordForDate.endTime ?? 'En curso'}
+                </span>
+                . Al enviar uno nuevo se actualizará el día.
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Start and End Time Inputs (Side by Side on Mobile + Desktop, 24h format) */}
         <div className="grid grid-cols-2 gap-3 sm:gap-5">
@@ -230,7 +235,6 @@ export const ClockActionPanel: React.FC<ClockActionPanelProps> = ({
               <label htmlFor="manual-start" className="text-base sm:text-xl font-extrabold text-purple-950 truncate">
                 Entrada
               </label>
-              <span className="text-xs sm:text-sm font-bold text-purple-600 shrink-0">24 h</span>
             </div>
             <Time24Input
               id="manual-start"
@@ -261,7 +265,6 @@ export const ClockActionPanel: React.FC<ClockActionPanelProps> = ({
               <label htmlFor="manual-end" className="text-base sm:text-xl font-extrabold text-purple-950 truncate">
                 Salida
               </label>
-              <span className="text-xs sm:text-sm font-bold text-purple-600 shrink-0">24 h</span>
             </div>
             <Time24Input
               id="manual-end"

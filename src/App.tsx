@@ -18,6 +18,7 @@ import { PendingDayDraft, WorkRecord } from './types/worklog';
 import { exportMonthlyPdf } from './utils/pdfExport';
 import {
   calculateShiftMinutes,
+  formatDateSpanish,
   formatMonthSpanish,
   getCurrentMonthKey,
   getTodayDateStr,
@@ -74,20 +75,167 @@ function loadStoredHourlyRate(): number {
   }
 }
 
+function promoteCompletedPastDrafts(
+  currentRecords: WorkRecord[],
+  currentDrafts: Record<string, PendingDayDraft>,
+  todayStr: string
+): {
+  nextRecords: WorkRecord[];
+  nextDrafts: Record<string, PendingDayDraft>;
+  promotedDates: string[];
+} {
+  let nextRecords = [...currentRecords];
+  const nextDrafts: Record<string, PendingDayDraft> = { ...currentDrafts };
+  const promotedDates: string[] = [];
+  const timestamp = new Date().toISOString();
+
+  for (const draft of Object.values(currentDrafts)) {
+    const isPastDay = draft.date < todayStr;
+    const isComplete =
+      Boolean(draft.startTime) &&
+      Boolean(draft.endTime) &&
+      draft.startTime !== draft.endTime;
+
+    if (isPastDay && isComplete) {
+      const existing = nextRecords.find((r) => r.date === draft.date);
+      nextRecords = nextRecords.filter((r) => r.date !== draft.date);
+      nextRecords.unshift({
+        id: existing
+          ? existing.id
+          : `rec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        date: draft.date,
+        startTime: draft.startTime,
+        endTime: draft.endTime,
+        note: draft.note ?? '',
+        createdAt: existing ? existing.createdAt : timestamp,
+        updatedAt: timestamp,
+      });
+
+      delete nextDrafts[draft.date];
+      promotedDates.push(draft.date);
+    }
+  }
+
+  return { nextRecords, nextDrafts, promotedDates };
+}
+
+function loadInitialState() {
+  const initialToday = getTodayDateStr();
+  const storedRecords = loadStoredRecords();
+  const storedDrafts = loadStoredDrafts();
+  const promoted = promoteCompletedPastDrafts(storedRecords, storedDrafts, initialToday);
+
+  return {
+    initialToday,
+    records: promoted.nextRecords,
+    drafts: promoted.nextDrafts,
+    promotedDates: promoted.promotedDates,
+  };
+}
+
 export default function App() {
-  const [now] = useState<Date>(() => new Date());
-  const [records, setRecords] = useState<WorkRecord[]>(() => loadStoredRecords());
-  const [draftsByDate, setDraftsByDate] = useState<Record<string, PendingDayDraft>>(() =>
-    loadStoredDrafts()
+  const [initialState] = useState(() => loadInitialState());
+  const [todayStr, setTodayStr] = useState<string>(initialState.initialToday);
+  const [records, setRecords] = useState<WorkRecord[]>(initialState.records);
+  const [draftsByDate, setDraftsByDate] = useState<Record<string, PendingDayDraft>>(
+    initialState.drafts
   );
   const [hourlyRate, setHourlyRate] = useState<number>(() => loadStoredHourlyRate());
-  const [selectedDate, setSelectedDate] = useState<string>(() => getTodayDateStr());
+  const [selectedDate, setSelectedDate] = useState<string>(initialState.initialToday);
   const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentMonthKey());
   const [activeTab, setActiveTab] = useState<TabId>('marcar');
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
   const [editingRecord, setEditingRecord] = useState<WorkRecord | null>(null);
-  const [toastMessage, setToastMessage] = useState<string>('');
+  const [toastMessage, setToastMessage] = useState<string>(() => {
+    if (initialState.promotedDates.length === 1) {
+      return `Turno del ${formatDateSpanish(initialState.promotedDates[0])} enviado automáticamente al historial`;
+    }
+    if (initialState.promotedDates.length > 1) {
+      return `${initialState.promotedDates.length} turnos de días finalizados enviados automáticamente al historial`;
+    }
+    return '';
+  });
+
   const menuRef = useRef<HTMLDivElement>(null);
+  const todayStrRef = useRef<string>(initialState.initialToday);
+  const recordsRef = useRef<WorkRecord[]>(records);
+  const draftsRef = useRef<Record<string, PendingDayDraft>>(draftsByDate);
+
+  recordsRef.current = records;
+  draftsRef.current = draftsByDate;
+
+  const now = useMemo(() => {
+    const [y, m, d] = todayStr.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }, [todayStr]);
+
+  const showToast = (message: string) => {
+    setToastMessage(message);
+    window.setTimeout(() => {
+      setToastMessage((current) => (current === message ? '' : current));
+    }, 4500);
+  };
+
+  // Auto-hide initial toast if set
+  useEffect(() => {
+    if (!toastMessage) return;
+    const timer = window.setTimeout(() => {
+      setToastMessage('');
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [toastMessage]);
+
+  // Detect end of day (midnight rollover) and auto-send completed drafts to history
+  useEffect(() => {
+    const checkDayRollover = () => {
+      const latestToday = getTodayDateStr();
+      if (latestToday === todayStrRef.current) return;
+
+      const previousToday = todayStrRef.current;
+      todayStrRef.current = latestToday;
+      setTodayStr(latestToday);
+
+      const { nextRecords, nextDrafts, promotedDates } = promoteCompletedPastDrafts(
+        recordsRef.current,
+        draftsRef.current,
+        latestToday
+      );
+
+      if (promotedDates.length > 0) {
+        setRecords(nextRecords);
+        setDraftsByDate(nextDrafts);
+        showToast(
+          promotedDates.length === 1
+            ? `Día finalizado: turno del ${formatDateSpanish(promotedDates[0])} enviado automáticamente al historial`
+            : `Día finalizado: ${promotedDates.length} turnos enviados automáticamente al historial`
+        );
+      }
+
+      // Advance selectedDate/month if user was viewing the day that just ended
+      setSelectedDate((curr) => (curr === previousToday ? latestToday : curr));
+      if (previousToday.slice(0, 7) !== latestToday.slice(0, 7)) {
+        setSelectedMonth((curr) =>
+          curr === previousToday.slice(0, 7) ? latestToday.slice(0, 7) : curr
+        );
+      }
+    };
+
+    const intervalId = window.setInterval(checkDayRollover, 15000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        checkDayRollover();
+      }
+    };
+
+    window.addEventListener('focus', checkDayRollover);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', checkDayRollover);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
 
   // Close left dropdown menu on outside click or Escape key
   useEffect(() => {
@@ -135,13 +283,6 @@ export default function App() {
     }
   }, [hourlyRate]);
 
-  const showToast = (message: string) => {
-    setToastMessage(message);
-    window.setTimeout(() => {
-      setToastMessage((current) => (current === message ? '' : current));
-    }, 3500);
-  };
-
   const monthRecords = useMemo(
     () => records.filter((r) => r.date.startsWith(selectedMonth)),
     [records, selectedMonth]
@@ -183,9 +324,8 @@ export default function App() {
 
   const handleChangeMonth = (newMonth: string) => {
     setSelectedMonth(newMonth);
-    const today = getTodayDateStr(now);
-    if (today.startsWith(newMonth)) {
-      setSelectedDate(today);
+    if (todayStr.startsWith(newMonth)) {
+      setSelectedDate(todayStr);
     } else {
       setSelectedDate(`${newMonth}-01`);
     }
@@ -446,6 +586,7 @@ export default function App() {
         <div role="tabpanel" className="w-full">
           {activeTab === 'marcar' && (
             <ClockActionPanel
+              todayStr={todayStr}
               selectedDate={selectedDate}
               onSelectDate={handleSelectDate}
               hourlyRate={hourlyRate}
@@ -496,8 +637,7 @@ export default function App() {
 
       {/* Quiet Footer */}
       <footer className="border-t border-purple-200 bg-white mt-8">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-purple-700">
-          <p>Control de Horas · Tus registros se guardan automáticamente en este dispositivo.</p>
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex items-center justify-end text-sm text-purple-700">
           <button
             type="button"
             onClick={handleExportPdf}
