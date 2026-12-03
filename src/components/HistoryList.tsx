@@ -75,7 +75,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
             No hay registros en {formatMonthSpanish(selectedMonth)}
           </h3>
           <p className="text-base text-purple-700 max-w-md">
-            Guarda la entrada y salida de tu día en la pestaña Registrar y pulsa Enviar al historial para verlo aquí.
+            Guarda la entrada y salida de tu día en la pestaña Registrar y pulsa Guardar turno para verlo aquí.
           </p>
         </div>
       ) : (

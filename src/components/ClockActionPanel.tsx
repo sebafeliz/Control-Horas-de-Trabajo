@@ -132,7 +132,7 @@ export const ClockActionPanel: React.FC<ClockActionPanelProps> = ({
     setSavedNotice('');
 
     if (!selectedDate || !startTime || !endTime) {
-      setFormError('Completa la fecha, la hora de entrada y la hora de salida para enviar al historial.');
+      setFormError('Completa la fecha, la hora de entrada y la hora de salida para guardar el turno.');
       return;
     }
 
@@ -153,7 +153,7 @@ export const ClockActionPanel: React.FC<ClockActionPanelProps> = ({
     setEndTime('');
     setNote('');
     showNotice(
-      `Turno enviado al historial (${formatDateSpanish(selectedDate)}): ${formatDurationLong(totalMins)}`
+      `Turno guardado (${formatDateSpanish(selectedDate)}): ${formatDurationLong(totalMins)}`
     );
   };
 
@@ -343,7 +343,7 @@ export const ClockActionPanel: React.FC<ClockActionPanelProps> = ({
           className="w-full min-h-[72px] px-7 py-4 rounded-xl bg-purple-900 hover:bg-purple-950 active:scale-[0.99] text-white text-xl sm:text-2xl font-extrabold flex items-center justify-center gap-3 shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-purple-500/35"
         >
           <Send className="w-6 h-6 shrink-0" aria-hidden="true" />
-          <span>Enviar al historial</span>
+          <span>Guardar turno</span>
         </button>
       </form>
     </section>
