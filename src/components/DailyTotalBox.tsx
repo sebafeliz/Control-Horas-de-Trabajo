@@ -135,13 +135,14 @@ export const DailyTotalBox: React.FC<DailyTotalBoxProps> = ({
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              {dayRecords.length}{' '}
-              {dayRecords.length === 1 ? 'turno registrado' : 'turnos registrados'}
+              {dayRecords.length > 0
+                ? `${dayRecords[0].startTime} → ${dayRecords[0].endTime ?? 'En curso'}`
+                : 'Sin turno enviado al historial'}
             </span>
             {dayHasActive && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="text-purple-900 font-bold">Incluye turno en curso</span>
+                <span className="text-purple-900 font-bold">Turno en curso</span>
               </>
             )}
           </div>

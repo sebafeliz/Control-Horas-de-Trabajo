@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Calendar, FileDown, Pencil, Trash2 } from 'lucide-react';
-import { DailySummary, WorkRecord } from '../types/worklog';
+import { WorkRecord } from '../types/worklog';
 import {
   calculateEarnings,
   calculateShiftMinutes,
@@ -9,7 +9,6 @@ import {
   formatDurationDecimal,
   formatDurationLong,
   formatMonthSpanish,
-  groupRecordsByDay,
   isOvernightShift,
 } from '../utils/timeUtils';
 
@@ -32,7 +31,6 @@ export const HistoryList: React.FC<HistoryListProps> = ({
   onDeleteRecord,
   onExportPdf,
 }) => {
-  const [viewMode, setViewMode] = useState<'shifts' | 'daily'>('shifts');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const sortedRecords = [...monthRecords].sort((a, b) => {
@@ -41,69 +39,32 @@ export const HistoryList: React.FC<HistoryListProps> = ({
     return b.startTime.localeCompare(a.startTime);
   });
 
-  const dailySummaries: DailySummary[] = groupRecordsByDay(monthRecords, now);
-
   return (
     <section
       aria-label="Historial mensual de marcaciones"
       className="bg-white border border-purple-200 rounded-2xl p-6 sm:p-8 flex flex-col gap-6"
     >
-      {/* Header & View Toggle */}
+      {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-purple-100">
         <div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-purple-950">
             Historial de {formatMonthSpanish(selectedMonth)}
           </h2>
           <p className="text-base text-purple-700 mt-1">
-            Revisa tus marcaciones o pulsa <strong className="text-purple-950">Editar</strong> si hubo algún error.
+            Un turno por día · Revisa tus jornadas o pulsa{' '}
+            <strong className="text-purple-950">Editar</strong> si hubo algún error.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Interactive View Tabs */}
-          <div
-            role="tablist"
-            aria-label="Modo de visualización del historial"
-            className="inline-flex items-center p-1 bg-purple-50 rounded-xl border border-purple-200"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'shifts'}
-              onClick={() => setViewMode('shifts')}
-              className={`min-h-[44px] px-4 py-2 rounded-lg text-base font-bold whitespace-nowrap shrink-0 cursor-pointer ${
-                viewMode === 'shifts'
-                  ? 'bg-white text-purple-950 shadow-xs'
-                  : 'text-purple-700 hover:text-purple-950'
-              }`}
-            >
-              Por turnos ({monthRecords.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'daily'}
-              onClick={() => setViewMode('daily')}
-              className={`min-h-[44px] px-4 py-2 rounded-lg text-base font-bold whitespace-nowrap shrink-0 cursor-pointer ${
-                viewMode === 'daily'
-                  ? 'bg-white text-purple-950 shadow-xs'
-                  : 'text-purple-700 hover:text-purple-950'
-              }`}
-            >
-              Por día ({dailySummaries.length})
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={onExportPdf}
-            disabled={monthRecords.length === 0}
-            className="min-h-[52px] px-5 py-2.5 rounded-xl bg-purple-800 hover:bg-purple-900 disabled:bg-purple-200 disabled:text-purple-500 disabled:cursor-not-allowed text-white text-base sm:text-lg font-bold flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <FileDown className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <span>Exportar mes en PDF</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onExportPdf}
+          disabled={monthRecords.length === 0}
+          className="min-h-[52px] px-5 py-2.5 rounded-xl bg-purple-800 hover:bg-purple-900 disabled:bg-purple-200 disabled:text-purple-500 disabled:cursor-not-allowed text-white text-base sm:text-lg font-bold flex items-center justify-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer self-start lg:self-auto"
+        >
+          <FileDown className="w-5 h-5 shrink-0" aria-hidden="true" />
+          <span>Exportar mes en PDF</span>
+        </button>
       </div>
 
       {/* Empty State */}
@@ -114,11 +75,10 @@ export const HistoryList: React.FC<HistoryListProps> = ({
             No hay registros en {formatMonthSpanish(selectedMonth)}
           </h3>
           <p className="text-base text-purple-700 max-w-md">
-            Cuando agregues un turno manual con entrada y salida, aparecerá aquí listo para editar o exportar en PDF.
+            Guarda la entrada y salida de tu día en la pestaña Registrar y pulsa Enviar al historial para verlo aquí.
           </p>
         </div>
-      ) : viewMode === 'shifts' ? (
-        /* Individual Shifts List (easy big edit/delete buttons) */
+      ) : (
         <div className="divide-y divide-purple-100">
           {sortedRecords.map((rec) => {
             const minutes = calculateShiftMinutes(rec.startTime, rec.endTime, rec.date, now);
@@ -133,12 +93,6 @@ export const HistoryList: React.FC<HistoryListProps> = ({
                 <div className="flex flex-col gap-1.5 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 text-base font-bold text-purple-700">
                     <span>{formatDateSpanish(rec.date)}</span>
-                    {rec.endTime === null && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-pink-700 font-extrabold">Turno en curso</span>
-                      </>
-                    )}
                     {overnight && (
                       <>
                         <span aria-hidden="true">·</span>
@@ -155,8 +109,11 @@ export const HistoryList: React.FC<HistoryListProps> = ({
                     </p>
                     <p className="text-xl font-mono font-bold text-pink-700 tabular-nums">
                       {formatDurationLong(minutes)}
+                      <span className="ml-2 text-base font-semibold text-purple-700">
+                        ({formatDurationDecimal(minutes)})
+                      </span>
                       {hourlyRate > 0 && rec.endTime !== null && (
-                        <span className="ml-3 text-purple-900">
+                        <span className="ml-3 text-purple-950">
                           · {formatCurrency(calculateEarnings(minutes, hourlyRate))}
                         </span>
                       )}
@@ -214,69 +171,6 @@ export const HistoryList: React.FC<HistoryListProps> = ({
               </div>
             );
           })}
-        </div>
-      ) : (
-        /* Grouped Daily Summary View */
-        <div className="divide-y divide-purple-100">
-          {dailySummaries.map((day) => (
-            <div key={day.date} className="py-5 first:pt-1 last:pb-1 flex flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-xl font-extrabold text-purple-950">
-                    {formatDateSpanish(day.date)}
-                  </h3>
-                  <p className="text-base text-purple-700">
-                    {day.shiftCount} {day.shiftCount === 1 ? 'turno' : 'turnos'}
-                    {day.hasActiveShift ? ' · Turno activo en curso' : ''}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="text-2xl font-mono font-bold text-purple-950 tabular-nums">
-                    {formatDurationLong(day.totalMinutes)}
-                  </p>
-                  <p className="text-sm font-mono font-semibold text-pink-700 tabular-nums">
-                    {formatDurationDecimal(day.totalMinutes)}
-                    {hourlyRate > 0 && (
-                      <span className="ml-2 font-bold text-purple-900">
-                        · {formatCurrency(calculateEarnings(day.totalMinutes, hourlyRate))}
-                      </span>
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-2 pl-0 sm:pl-4">
-                {day.records.map((rec) => (
-                  <div
-                    key={rec.id}
-                    className="flex flex-wrap items-center justify-between gap-3 py-2.5 px-4 rounded-xl bg-purple-50/70 border border-purple-100"
-                  >
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                      <span className="text-lg font-mono font-bold text-purple-950 tabular-nums">
-                        {rec.startTime} → {rec.endTime ?? 'En curso'}
-                      </span>
-                      <span className="text-base font-mono font-bold text-pink-700 tabular-nums">
-                        {formatDurationLong(
-                          calculateShiftMinutes(rec.startTime, rec.endTime, rec.date, now)
-                        )}
-                      </span>
-                      {rec.note && (
-                        <span className="text-base text-purple-700">· {rec.note}</span>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onEditRecord(rec)}
-                      className="min-h-[44px] px-4 py-2 rounded-lg border border-purple-200 bg-white hover:bg-pink-50 text-purple-950 text-base font-bold flex items-center gap-2 cursor-pointer whitespace-nowrap"
-                    >
-                      <Pencil className="w-4 h-4 shrink-0 text-purple-700" aria-hidden="true" />
-                      <span>Editar</span>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
         </div>
       )}
     </section>

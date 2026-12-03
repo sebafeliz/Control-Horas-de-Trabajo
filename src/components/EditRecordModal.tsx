@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { WorkRecord } from '../types/worklog';
+import { Time24Input } from './Time24Input';
 import {
   calculateShiftMinutes,
   formatDurationLong,
@@ -117,30 +118,34 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
 
           <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <div className="flex flex-col gap-2 min-w-0">
-              <label htmlFor="edit-start" className="text-sm sm:text-base font-bold text-purple-950 truncate">
-                Hora de entrada
-              </label>
-              <input
+              <div className="flex items-baseline justify-between gap-1">
+                <label htmlFor="edit-start" className="text-sm sm:text-base font-bold text-purple-950 truncate">
+                  Entrada
+                </label>
+                <span className="text-xs font-bold text-purple-600 shrink-0">24 h</span>
+              </div>
+              <Time24Input
                 id="edit-start"
-                type="time"
+                label="Entrada"
                 value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
-                className="w-full min-w-0 h-14 px-2.5 sm:px-4 rounded-xl border-2 border-purple-200 bg-white text-lg sm:text-xl font-bold font-mono text-purple-950 focus:outline-none focus:border-purple-700"
-                required
+                onChange={setStartTime}
+                size="medium"
               />
             </div>
 
             <div className="flex flex-col gap-2 min-w-0">
-              <label htmlFor="edit-end" className="text-sm sm:text-base font-bold text-purple-950 truncate">
-                Hora de salida
-              </label>
-              <input
+              <div className="flex items-baseline justify-between gap-1">
+                <label htmlFor="edit-end" className="text-sm sm:text-base font-bold text-purple-950 truncate">
+                  Salida
+                </label>
+                <span className="text-xs font-bold text-purple-600 shrink-0">24 h</span>
+              </div>
+              <Time24Input
                 id="edit-end"
-                type="time"
+                label="Salida"
                 value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
-                className="w-full min-w-0 h-14 px-2.5 sm:px-4 rounded-xl border-2 border-purple-200 bg-white text-lg sm:text-xl font-bold font-mono text-purple-950 focus:outline-none focus:border-purple-700"
-                required
+                onChange={setEndTime}
+                size="medium"
               />
             </div>
           </div>

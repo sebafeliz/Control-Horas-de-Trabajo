@@ -8,6 +8,14 @@ export interface WorkRecord {
   updatedAt: string;
 }
 
+export interface PendingDayDraft {
+  date: string; // YYYY-MM-DD
+  startTime: string; // HH:MM or ''
+  endTime: string; // HH:MM or ''
+  note: string;
+  updatedAt: string;
+}
+
 export interface DailySummary {
   date: string; // YYYY-MM-DD
   totalMinutes: number;

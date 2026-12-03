@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Clock, PlusCircle } from 'lucide-react';
+import { Check, Clock, RotateCcw, Send } from 'lucide-react';
+import { PendingDayDraft, WorkRecord } from '../types/worklog';
+import { Time24Input } from './Time24Input';
 import {
   calculateEarnings,
   calculateShiftMinutes,
@@ -13,8 +15,19 @@ import {
 
 interface ClockActionPanelProps {
   selectedDate: string;
+  onSelectDate: (date: string) => void;
   hourlyRate: number;
-  onAddManualRecord: (payload: {
+  draft: PendingDayDraft | undefined;
+  existingRecordForDate: WorkRecord | undefined;
+  onSaveDraftPart: (payload: {
+    date: string;
+    startTime: string;
+    endTime: string;
+    note: string;
+    part: 'start' | 'end';
+  }) => void;
+  onClearDraft: (date: string) => void;
+  onSendToHistory: (payload: {
     date: string;
     startTime: string;
     endTime: string;
@@ -24,32 +37,102 @@ interface ClockActionPanelProps {
 
 export const ClockActionPanel: React.FC<ClockActionPanelProps> = ({
   selectedDate,
+  onSelectDate,
   hourlyRate,
-  onAddManualRecord,
+  draft,
+  existingRecordForDate,
+  onSaveDraftPart,
+  onClearDraft,
+  onSendToHistory,
 }) => {
   const todayStr = getTodayDateStr();
-  const [date, setDate] = useState<string>(selectedDate || todayStr);
-  const [startTime, setStartTime] = useState<string>('08:00');
-  const [endTime, setEndTime] = useState<string>('17:00');
-  const [note, setNote] = useState<string>('');
+  const [startTime, setStartTime] = useState<string>(draft?.startTime ?? '');
+  const [endTime, setEndTime] = useState<string>(draft?.endTime ?? '');
+  const [note, setNote] = useState<string>(draft?.note ?? '');
   const [formError, setFormError] = useState<string>('');
   const [savedNotice, setSavedNotice] = useState<string>('');
 
+  // Sync local inputs whenever the selected date or its stored draft changes
   useEffect(() => {
-    setDate(selectedDate);
-  }, [selectedDate]);
+    setStartTime(draft?.startTime ?? '');
+    setEndTime(draft?.endTime ?? '');
+    setNote(draft?.note ?? '');
+    setFormError('');
+  }, [selectedDate, draft?.startTime, draft?.endTime, draft?.note]);
 
-  const previewMinutes =
-    startTime && endTime ? calculateShiftMinutes(startTime, endTime) : 0;
-  const previewOvernight = isOvernightShift(startTime, endTime);
+  const hasBothTimes = Boolean(startTime && endTime && startTime !== endTime);
+  const previewMinutes = hasBothTimes ? calculateShiftMinutes(startTime, endTime) : 0;
+  const previewOvernight = hasBothTimes && isOvernightShift(startTime, endTime);
 
-  const handleManualSubmit = (e: React.FormEvent) => {
+  const isStartSaved = Boolean(draft?.startTime && draft.startTime === startTime);
+  const isEndSaved = Boolean(draft?.endTime && draft.endTime === endTime);
+
+  const showNotice = (msg: string) => {
+    setSavedNotice(msg);
+    window.setTimeout(() => {
+      setSavedNotice((current) => (current === msg ? '' : current));
+    }, 4000);
+  };
+
+  const handleSaveStart = () => {
+    setFormError('');
+    setSavedNotice('');
+
+    if (!selectedDate) {
+      setFormError('Selecciona primero una fecha.');
+      return;
+    }
+    if (!startTime) {
+      setFormError('Escribe la hora de entrada antes de guardarla.');
+      return;
+    }
+
+    onSaveDraftPart({
+      date: selectedDate,
+      startTime,
+      endTime,
+      note: note.trim(),
+      part: 'start',
+    });
+
+    showNotice(
+      `Entrada guardada (${startTime}) para el ${formatDateSpanish(selectedDate)}. Aún no se ha enviado al historial.`
+    );
+  };
+
+  const handleSaveEnd = () => {
+    setFormError('');
+    setSavedNotice('');
+
+    if (!selectedDate) {
+      setFormError('Selecciona primero una fecha.');
+      return;
+    }
+    if (!endTime) {
+      setFormError('Escribe la hora de salida antes de guardarla.');
+      return;
+    }
+
+    onSaveDraftPart({
+      date: selectedDate,
+      startTime,
+      endTime,
+      note: note.trim(),
+      part: 'end',
+    });
+
+    showNotice(
+      `Salida guardada (${endTime}) para el ${formatDateSpanish(selectedDate)}. Aún no se ha enviado al historial.`
+    );
+  };
+
+  const handleSendSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
     setSavedNotice('');
 
-    if (!date || !startTime || !endTime) {
-      setFormError('Completa la fecha, la hora de entrada y la hora de salida.');
+    if (!selectedDate || !startTime || !endTime) {
+      setFormError('Completa la fecha, la hora de entrada y la hora de salida para enviar al historial.');
       return;
     }
 
@@ -58,26 +141,26 @@ export const ClockActionPanel: React.FC<ClockActionPanelProps> = ({
       return;
     }
 
-    onAddManualRecord({
-      date,
+    const totalMins = calculateShiftMinutes(startTime, endTime);
+    onSendToHistory({
+      date: selectedDate,
       startTime,
       endTime,
       note: note.trim(),
     });
 
+    setStartTime('');
+    setEndTime('');
     setNote('');
-    setSavedNotice(
-      `Turno guardado (${formatDateSpanish(date)}): ${formatDurationLong(
-        calculateShiftMinutes(startTime, endTime)
-      )}`
+    showNotice(
+      `Turno enviado al historial (${formatDateSpanish(selectedDate)}): ${formatDurationLong(totalMins)}`
     );
-    window.setTimeout(() => setSavedNotice(''), 4000);
   };
 
   return (
     <section
       aria-label="Registro manual de entrada y salida"
-      className="bg-white border border-purple-200 rounded-2xl p-6 sm:p-8 flex flex-col gap-6"
+      className="bg-white border border-purple-200 rounded-2xl p-4 sm:p-8 flex flex-col gap-6"
     >
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-5 border-b border-purple-100">
         <div>
@@ -88,100 +171,148 @@ export const ClockActionPanel: React.FC<ClockActionPanelProps> = ({
 
         <button
           type="button"
-          onClick={() => setDate(todayStr)}
+          onClick={() => onSelectDate(todayStr)}
           className="min-h-[48px] px-4 py-2 rounded-xl border border-pink-200 bg-pink-50 hover:bg-pink-100 text-purple-900 text-base font-bold self-start sm:self-auto whitespace-nowrap shrink-0 cursor-pointer"
         >
           Fecha de hoy
         </button>
       </div>
 
-      <form onSubmit={handleManualSubmit} className="flex flex-col gap-6">
+      <form onSubmit={handleSendSubmit} className="flex flex-col gap-6">
         {/* Date Input */}
         <div className="flex flex-col gap-2">
-          <label htmlFor="manual-date" className="text-lg font-extrabold text-purple-950">
-            1. Fecha del turno
-          </label>
+          {draft && (
+            <div className="flex items-center justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  onClearDraft(selectedDate);
+                  setStartTime('');
+                  setEndTime('');
+                  setNote('');
+                  setFormError('');
+                  setSavedNotice('');
+                }}
+                className="text-sm font-bold text-pink-700 hover:text-purple-900 flex items-center gap-1 cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Limpiar borrador</span>
+              </button>
+            </div>
+          )}
           <input
             id="manual-date"
+            aria-label="Fecha del turno"
             type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
+            value={selectedDate}
+            onChange={(e) => {
+              if (e.target.value) onSelectDate(e.target.value);
+            }}
             className="h-16 px-4 rounded-xl border-2 border-purple-200 bg-white text-xl font-bold font-mono text-purple-950 focus:outline-none focus:border-purple-700"
             required
           />
+          {existingRecordForDate && (
+            <p className="text-sm sm:text-base font-semibold text-purple-800 bg-purple-50 border border-purple-200 rounded-xl px-4 py-2.5">
+              Ya existe un turno en el historial para este día:{' '}
+              <span className="font-mono font-bold">
+                {existingRecordForDate.startTime} → {existingRecordForDate.endTime ?? 'En curso'}
+              </span>
+              . Al enviar uno nuevo se actualizará el día.
+            </p>
+          )}
         </div>
 
-        {/* Start and End Time Inputs */}
+        {/* Start and End Time Inputs (Side by Side on Mobile + Desktop, 24h format) */}
         <div className="grid grid-cols-2 gap-3 sm:gap-5">
-          <div className="flex flex-col gap-2 min-w-0">
-            <label htmlFor="manual-start" className="text-sm sm:text-lg font-extrabold text-purple-950 truncate">
-              2. Hora de entrada
-            </label>
-            <input
+          {/* Entry Time Column */}
+          <div className="flex flex-col gap-2.5 min-w-0">
+            <div className="flex items-baseline justify-between gap-1">
+              <label htmlFor="manual-start" className="text-base sm:text-xl font-extrabold text-purple-950 truncate">
+                Entrada
+              </label>
+              <span className="text-xs sm:text-sm font-bold text-purple-600 shrink-0">24 h</span>
+            </div>
+            <Time24Input
               id="manual-start"
-              type="time"
+              label="Entrada"
               value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
-              className="w-full min-w-0 h-14 sm:h-16 px-2.5 sm:px-4 rounded-xl border-2 border-purple-200 bg-white text-lg sm:text-2xl font-bold font-mono text-purple-950 focus:outline-none focus:border-purple-700"
-              required
+              onChange={setStartTime}
+              size="large"
             />
+            <button
+              type="button"
+              onClick={handleSaveStart}
+              className={`w-full min-h-[52px] px-2.5 sm:px-4 py-2.5 rounded-xl text-sm sm:text-base font-extrabold flex items-center justify-center gap-1.5 cursor-pointer border-2 ${
+                isStartSaved
+                  ? 'bg-purple-100 border-purple-600 text-purple-950'
+                  : 'bg-purple-800 hover:bg-purple-900 border-purple-800 text-white'
+              }`}
+            >
+              {isStartSaved && <Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
+              <span className="truncate">
+                {isStartSaved ? `Guardada (${draft?.startTime})` : 'Guardar entrada'}
+              </span>
+            </button>
           </div>
 
-          <div className="flex flex-col gap-2 min-w-0">
-            <label htmlFor="manual-end" className="text-sm sm:text-lg font-extrabold text-purple-950 truncate">
-              3. Hora de salida
-            </label>
-            <input
+          {/* Exit Time Column */}
+          <div className="flex flex-col gap-2.5 min-w-0">
+            <div className="flex items-baseline justify-between gap-1">
+              <label htmlFor="manual-end" className="text-base sm:text-xl font-extrabold text-purple-950 truncate">
+                Salida
+              </label>
+              <span className="text-xs sm:text-sm font-bold text-purple-600 shrink-0">24 h</span>
+            </div>
+            <Time24Input
               id="manual-end"
-              type="time"
+              label="Salida"
               value={endTime}
-              onChange={(e) => setEndTime(e.target.value)}
-              className="w-full min-w-0 h-14 sm:h-16 px-2.5 sm:px-4 rounded-xl border-2 border-purple-200 bg-white text-lg sm:text-2xl font-bold font-mono text-purple-950 focus:outline-none focus:border-purple-700"
-              required
+              onChange={setEndTime}
+              size="large"
             />
+            <button
+              type="button"
+              onClick={handleSaveEnd}
+              className={`w-full min-h-[52px] px-2.5 sm:px-4 py-2.5 rounded-xl text-sm sm:text-base font-extrabold flex items-center justify-center gap-1.5 cursor-pointer border-2 ${
+                isEndSaved
+                  ? 'bg-pink-100 border-pink-600 text-purple-950'
+                  : 'bg-pink-700 hover:bg-pink-800 border-pink-700 text-white'
+              }`}
+            >
+              {isEndSaved && <Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
+              <span className="truncate">
+                {isEndSaved ? `Guardada (${draft?.endTime})` : 'Guardar salida'}
+              </span>
+            </button>
           </div>
-        </div>
-
-        {/* Optional Note */}
-        <div className="flex flex-col gap-2">
-          <label htmlFor="manual-note" className="text-lg font-extrabold text-purple-950">
-            4. Nota o detalle (opcional)
-          </label>
-          <input
-            id="manual-note"
-            type="text"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Ej: Turno mañana, horas extra, guardia..."
-            maxLength={120}
-            className="h-14 px-4 rounded-xl border-2 border-purple-200 bg-white text-lg text-purple-950 placeholder:text-purple-400 focus:outline-none focus:border-purple-700"
-          />
         </div>
 
         {/* Live Calculation Summary Box */}
-        <div className="p-5 rounded-xl bg-pink-50 border border-pink-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div className="flex items-center gap-2.5 text-purple-900">
-            <Clock className="w-6 h-6 text-pink-700 shrink-0" aria-hidden="true" />
-            <span className="text-lg font-bold">Horas calculadas de este turno</span>
+        <div className="px-3.5 py-2.5 rounded-xl bg-pink-50 border border-pink-200 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-purple-900 min-w-0">
+            <Clock className="w-4 h-4 text-pink-700 shrink-0" aria-hidden="true" />
+            <span className="text-sm sm:text-base font-bold truncate">Horas calculadas</span>
           </div>
 
-          <div className="sm:text-right">
-            <p className="text-2xl sm:text-3xl font-mono font-bold text-purple-950 tabular-nums">
-              {formatDurationLong(previewMinutes)}
+          <div className="text-right shrink-0">
+            <p className="text-lg sm:text-xl font-mono font-bold text-purple-950 tabular-nums leading-tight">
+              {hasBothTimes ? formatDurationLong(previewMinutes) : 'Pendiente'}
             </p>
-            <p className="text-sm font-mono font-semibold text-pink-800 tabular-nums">
-              {formatDurationDecimal(previewMinutes)}
-              {hourlyRate > 0 && (
-                <span className="ml-2 font-bold text-purple-900">
-                  · {formatCurrency(calculateEarnings(previewMinutes, hourlyRate))}
-                </span>
-              )}
-              {previewOvernight && (
-                <span className="font-sans font-bold text-purple-800 ml-2">
-                  · Finaliza al día siguiente
-                </span>
-              )}
-            </p>
+            {hasBothTimes && (
+              <p className="text-xs font-mono font-semibold text-pink-800 tabular-nums">
+                {formatDurationDecimal(previewMinutes)}
+                {hourlyRate > 0 && (
+                  <span className="ml-1.5 font-bold text-purple-900">
+                    · {formatCurrency(calculateEarnings(previewMinutes, hourlyRate))}
+                  </span>
+                )}
+                {previewOvernight && (
+                  <span className="font-sans font-bold text-purple-800 ml-1.5">
+                    · +1 día
+                  </span>
+                )}
+              </p>
+            )}
           </div>
         </div>
 
@@ -203,13 +334,13 @@ export const ClockActionPanel: React.FC<ClockActionPanelProps> = ({
           </div>
         )}
 
-        {/* Giant Primary Submit Button */}
+        {/* Giant Primary Submit Button to Send to History */}
         <button
           type="submit"
-          className="w-full min-h-[72px] px-7 py-4 rounded-xl bg-pink-700 hover:bg-pink-800 active:scale-[0.99] text-white text-xl sm:text-2xl font-extrabold flex items-center justify-center gap-3 shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pink-500/35"
+          className="w-full min-h-[72px] px-7 py-4 rounded-xl bg-purple-900 hover:bg-purple-950 active:scale-[0.99] text-white text-xl sm:text-2xl font-extrabold flex items-center justify-center gap-3 shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-purple-500/35"
         >
-          <PlusCircle className="w-7 h-7 shrink-0" aria-hidden="true" />
-          <span>Guardar turno</span>
+          <Send className="w-6 h-6 shrink-0" aria-hidden="true" />
+          <span>Enviar al historial</span>
         </button>
       </form>
     </section>
